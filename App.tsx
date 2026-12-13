@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated } from "react-native";
+import React, { useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
@@ -29,12 +28,6 @@ export default function App() {
   const [error, setError] = useState(false);
   const [reportType, setReportType] = useState<"Lost" | "Found">("Lost");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const screenMotion = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    screenMotion.setValue(0);
-    Animated.timing(screenMotion, { toValue: 1, duration: 750, useNativeDriver: true }).start();
-  }, [screen, screenMotion]);
-
   const go = (name: string) => { setError(false); setScreen(name); };
   const change = (key: keyof typeof form, value: string) => setForm(old => ({ ...old, [key]: value }));
   const found = useMemo(() => items.filter(x => x.status === "Found" && (x.name + x.place).toLowerCase().includes(search.toLowerCase()) && (category === "All" || x.category === category)), [items, search, category]);
@@ -64,7 +57,7 @@ export default function App() {
   else if (screen === "Request sent") body = <View style={s.success}><Text style={s.successMark}>✓</Text><Text style={s.heading}>Request sent</Text><Text style={s.subtitle}>The finder has been notified of your request. You can check your requests in My items.</Text><Button title="Back to home" onPress={()=>go("Dashboard")}/><Button title="Go to browse" outline onPress={()=>go("Browse found")}/></View>;
   else body = <><Header title="My items" subtitle="Track the reports you have submitted."/><Text style={s.section}>Your reports</Text>{reports.map(item=><ItemCard key={item.id} item={item}/>)}<View style={s.profileCard}><View style={s.profileTop}><View style={s.avatar}><Text style={s.avatarText}>L</Text></View><View><Text style={s.itemName}>Lara Syamand</Text><Text style={s.small}>lara@university.edu</Text></View></View><View style={s.notificationRow}><Text style={s.notificationText}>Notify me about matches</Text><Pressable onPress={() => setNotificationsEnabled(v=>!v)} style={[s.switchTrack,notificationsEnabled&&s.switchOn]}><View style={[s.switchThumb,notificationsEnabled&&s.switchThumbOn]}/></Pressable></View><View style={s.profileActions}><Text style={s.profileAction} onPress={()=>Alert.alert("Edit profile","Profile editing will be available soon.")}>Edit profile</Text><Text style={s.profileAction} onPress={()=>Alert.alert("Settings","Settings will be available soon.")}>Settings</Text><Text style={s.profileAction} onPress={()=>go("Welcome")}>Sign out</Text></View></View></>;
 
-  return <View style={s.page}><View style={s.app}><StatusBar style="dark"/><Animated.View style={[s.motionLayer, { opacity: screenMotion }]}><ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="always">{body}</ScrollView></Animated.View>{!["Welcome","Report sent","Request sent"].includes(screen) && nav}</View></View>;
+  return <View style={s.page}><View style={s.app}><StatusBar style="dark"/><View style={s.motionLayer}><ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="always">{body}</ScrollView></View>{!["Welcome","Report sent","Request sent"].includes(screen) && nav}</View></View>;
 }
 
 const s = StyleSheet.create({
