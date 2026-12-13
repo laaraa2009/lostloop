@@ -2,128 +2,63 @@ import React, { useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
-type Item = { id: number; name: string; category: string; place: string; date: string; description: string; status: "Found" | "Lost"; emoji: string };
-const initial: Item[] = [
-  { id: 1, name: "Black wireless headphones", category: "Electronics", place: "Library, 2nd floor", date: "12 Dec 2026", description: "Black over-ear headphones left on a study desk.", status: "Found", emoji: "🎧" },
-  { id: 2, name: "Blue water bottle", category: "Personal items", place: "Main cafeteria", date: "11 Dec 2026", description: "Reusable blue bottle with a silver lid.", status: "Found", emoji: "🧴" },
-  { id: 3, name: "Student ID card", category: "Documents", place: "Computer Lab 3", date: "10 Dec 2026", description: "Student ID card found outside the lab.", status: "Found", emoji: "🪪" },
-  { id: 4, name: "Grey notebook", category: "Stationery", place: "Lecture Hall B", date: "09 Dec 2026", description: "Grey spiral notebook with lecture notes.", status: "Found", emoji: "📓" }
+type Item = { id: number; name: string; category: string; place: string; date: string; description: string; status: "Found" | "Lost"; icon: string };
+const seed: Item[] = [
+  { id: 1, name: "Black backpack", category: "Bags", place: "Library", date: "Today · 10:30 AM", description: "Black backpack with a small keychain.", status: "Found", icon: "▧" },
+  { id: 2, name: "Silver water bottle", category: "Personal items", place: "Cafeteria", date: "Yesterday · 2:15 PM", description: "Silver metal water bottle.", status: "Found", icon: "▤" },
+  { id: 3, name: "Blue headphones", category: "Electronics", place: "Lecture Hall 5", date: "Yesterday · 11:00 AM", description: "Blue wireless headphones in a case.", status: "Found", icon: "▧" }
 ];
-const purple = "#51418F";
-const pale = "#F6F3FF";
+const pink = "#EF5DA8";
+const ink = "#20232B";
+const muted = "#858A96";
+const categories = ["Bags", "Electronics", "Personal items", "Documents", "Other"];
 
 export default function App() {
-  const [page, setPage] = useState("Home");
-  const [items, setItems] = useState(initial);
+  const [screen, setScreen] = useState("Welcome");
+  const [items, setItems] = useState(seed);
   const [reports, setReports] = useState<Item[]>([]);
-  const [kind, setKind] = useState<"Found" | "Lost">("Found");
+  const [selected, setSelected] = useState<Item>(seed[0]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [selected, setSelected] = useState<Item>(initial[0]);
+  const [form, setForm] = useState({ name: "", category: "Bags", place: "", date: "", description: "" });
+  const [error, setError] = useState(false);
   const [message, setMessage] = useState("");
-  const [form, setForm] = useState({ name: "", place: "", date: "", description: "", email: "", category: "Personal items" });
 
-  const visible = useMemo(() => items.filter(x =>
-    x.status === kind &&
-    (category === "All" || x.category === category) &&
-    (x.name + x.place + x.description).toLowerCase().includes(search.toLowerCase())
-  ), [items, kind, category, search]);
+  const go = (name: string) => { setError(false); setScreen(name); };
+  const change = (key: keyof typeof form, value: string) => setForm(old => ({ ...old, [key]: value }));
+  const found = useMemo(() => items.filter(x => x.status === "Found" && (x.name + x.place).toLowerCase().includes(search.toLowerCase()) && (category === "All" || x.category === category)), [items, search, category]);
+  const lost = useMemo(() => items.filter(x => x.status === "Lost" && (x.name + x.place).toLowerCase().includes(search.toLowerCase())), [items, search]);
 
-  const update = (key: keyof typeof form, value: string) => setForm(old => ({ ...old, [key]: value }));
-  const field = (label: string, key: keyof typeof form, hint: string, multi = false) => (
-    <View style={s.field}>
-      <Text style={s.label}>{label}</Text>
-      <TextInput style={[s.input, multi && s.multiline]} placeholder={hint} placeholderTextColor="#9992AD"
-        value={form[key]} onChangeText={v => update(key, v)} multiline={multi} />
-    </View>
+  const Button = ({ title, onPress, outline = false }: { title: string; onPress: () => void; outline?: boolean }) => (
+    <Pressable onPress={onPress} style={[s.button, outline && s.outline]}><Text style={[s.buttonText, outline && s.outlineText]}>{title}</Text></Pressable>
   );
-  const button = (label: string, action: () => void, secondary = false) => (
-    <Pressable onPress={action} style={[s.button, secondary && s.secondary]}><Text style={[s.buttonText, secondary && s.secondaryText]}>{label}</Text></Pressable>
+  const Field = ({ label, value, placeholder, onChangeText, multiline = false }: any) => (
+    <View style={s.field}><Text style={s.label}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#A9ADB6" multiline={multiline} style={[s.input, multiline && s.multiline]} /></View>
   );
-  const card = (item: Item) => (
-    <Pressable key={item.id} style={s.card} onPress={() => { setSelected(item); setPage("Details"); }}>
-      <Text style={s.emoji}>{item.emoji}</Text>
-      <View style={{ flex: 1 }}><Text style={s.itemTitle}>{item.name}</Text><Text style={s.meta}>⌖ {item.place}</Text><Text style={s.meta}>◷ {item.date}</Text></View>
-      <Text style={item.status === "Found" ? s.found : s.lost}>{item.status}</Text>
-    </Pressable>
-  );
-  const submit = () => {
-    if (!form.name.trim() || !form.place.trim() || !form.date.trim() || !form.description.trim() || !form.email.trim()) {
-      Alert.alert("Missing information", "Please complete all required fields."); return;
-    }
-    const item: Item = { id: Date.now(), name: form.name, category: form.category, place: form.place, date: form.date, description: form.description, status: "Lost", emoji: "📦" };
-    setItems(old => [item, ...old]); setReports(old => [item, ...old]);
-    setForm({ name: "", place: "", date: "", description: "", email: "", category: "Personal items" });
-    setPage("Submitted");
+  const Header = ({ title, subtitle }: { title: string; subtitle?: string }) => <View style={s.header}><Text style={s.brand}>LOSTLOOP</Text><Text style={s.heading}>{title}</Text>{!!subtitle && <Text style={s.subtitle}>{subtitle}</Text>}</View>;
+  const nav = <View style={s.nav}>{[["Home","⌂"],["Search","⌕"],["Report","+"],["My items","▤"],["Profile","○"]].map(([name, symbol]) => <Pressable key={name} onPress={() => name === "Home" ? go("Dashboard") : name === "Search" ? go("Browse found") : name === "Report" ? go("Report") : name === "My items" ? go("My items") : go("Profile")} style={s.navItem}><Text style={[s.navIcon, (screen === name || (name === "Home" && screen === "Dashboard")) && s.active]}>{symbol}</Text><Text style={[s.navLabel, (name === "Home" && screen === "Dashboard") && s.active]}>{name}</Text></Pressable>)}</View>;
+  const ItemCard = ({ item }: { item: Item }) => <Pressable style={s.itemCard} onPress={() => { setSelected(item); go("Item details"); }}><View style={s.itemIcon}><Text style={{fontSize:22,color:"#8993A5"}}>{item.icon}</Text></View><View style={{flex:1}}><Text style={s.itemName}>{item.name}</Text><Text style={s.small}>{item.category} · {item.place}</Text><Text style={s.small}>{item.date}</Text></View><Text style={s.chevron}>›</Text></Pressable>;
+  const submitReport = () => {
+    if (!form.name.trim() || !form.place.trim() || !form.date.trim() || !form.description.trim()) { setError(true); return; }
+    const item: Item = { id: Date.now(), ...form, status: "Lost", icon: "▧" };
+    setItems(old => [item, ...old]); setReports(old => [item, ...old]); go("Report sent");
   };
 
-  const header = (title: string, sub: string) => <View style={s.header}><Text style={s.heading}>{title}</Text><Text style={s.sub}>{sub}</Text></View>;
-  const nav = <View style={s.nav}>{["Home", "Browse", "Reports", "Profile"].map(x => <Text key={x} onPress={() => setPage(x)} style={[s.navText, page === x && s.navCurrent]}>{x}</Text>)}</View>;
+  let body: React.ReactNode;
+  if (screen === "Welcome") body = <View style={s.login}><Text style={s.brand}>LOSTLOOP</Text><Text style={s.heading}>Welcome back</Text><Text style={s.subtitle}>Sign in with your university account to continue.</Text><Field label="University email" value="" placeholder="name@university.edu" onChangeText={() => {}} /><Field label="Password" value="" placeholder="Enter your password" onChangeText={() => {}} /><Text style={s.forgot}>Forgot password?</Text><Button title="Sign in" onPress={() => go("Dashboard")} /><Text style={s.centerSmall}>New to LostLoop? Create an account</Text></View>;
+  else if (screen === "Dashboard") body = <><Header title="Hi, Lara" subtitle="Let's make campus a better place together."/><Pressable style={s.hero} onPress={() => go("Report")}><Text style={s.heroTitle}>Lost something?</Text><Text style={s.heroCopy}>Create a report and help someone return it.</Text><View style={s.heroButton}><Text style={s.heroButtonText}>Report an item</Text></View></Pressable><View style={s.sectionRow}><Text style={s.section}>Recently found</Text><Text style={s.link} onPress={() => go("Browse found")}>See all</Text></View>{seed.slice(0,2).map(item => <ItemCard key={item.id} item={item}/>)}</>;
+  else if (screen === "Report" || screen === "Report error") body = <><Header title="Report an item" subtitle="Add a few details so the right person can find it."/><Text style={s.question}>What would you like to report?</Text><View style={s.toggleRow}><Text style={s.toggleActive}>I lost something</Text><Text style={s.toggle}>I found something</Text></View>{error && <Text style={s.error}>ⓘ Please fill in the highlighted fields.</Text>}<Field label="Item name" value={form.name} placeholder="e.g. Black backpack" onChangeText={(v:string)=>change("name",v)}/><Text style={s.label}>Category</Text><View style={s.chips}>{categories.map(c=><Text key={c} onPress={()=>change("category",c)} style={[s.chip,form.category===c&&s.chipOn]}>{c}</Text>)}</View><Field label="Location" value={form.place} placeholder="Where did you last see it?" onChangeText={(v:string)=>change("place",v)}/><Field label="Date" value={form.date} placeholder="e.g. 12 Dec 2026" onChangeText={(v:string)=>change("date",v)}/><Field label="Description" value={form.description} placeholder="Colour, brand or other details..." onChangeText={(v:string)=>change("description",v)} multiline/><Text style={s.label}>Photo (optional)</Text><Pressable style={s.upload}><Text style={s.uploadText}>＋  Upload item photo</Text></Pressable><Button title="Submit report" onPress={submitReport}/></>;
+  else if (screen === "Report sent") body = <View style={s.success}><Text style={s.successMark}>✓</Text><Text style={s.heading}>Report sent</Text><Text style={s.subtitle}>Your lost item has been submitted. You can view it in your reports.</Text><Button title="View my items" onPress={()=>go("My items")}/><Button title="Back to home" outline onPress={()=>go("Dashboard")}/></View>;
+  else if (screen === "My items") body = <><Header title="My items" subtitle="Here is what's happening with your items."/><View style={s.tabs}><Text style={s.tabOn}>My reports</Text><Text style={s.tab}>My requests</Text></View>{reports.length ? reports.map(item=><ItemCard key={item.id} item={item}/>) : <Text style={s.empty}>You haven't submitted any reports yet.</Text>}<Text style={s.section}>Your reports</Text>{seed.slice(0,2).map(item=><ItemCard key={item.id} item={item}/>)}</>;
+  else if (screen === "Browse found" || screen === "Browse empty") body = <><Header title="Found items" subtitle="Browse items that have been found on campus."/><View style={s.tabs}><Text style={s.tabOn}>Found items</Text><Text style={s.tab} onPress={()=>go("Browse lost")}>Lost items</Text></View><Field label="" value={search} placeholder="⌕  Search found items" onChangeText={setSearch}/><View style={s.chips}>{["All","Bags","Electronics","Personal items","Other"].map(c=><Text key={c} onPress={()=>setCategory(c)} style={[s.chip,category===c&&s.chipOn]}>{c}</Text>)}</View><Text style={s.section}>Recently added</Text>{found.length ? found.map(item=><ItemCard key={item.id} item={item}/>) : <Text style={s.empty}>No items found yet.</Text>}</>;
+  else if (screen === "Browse lost") body = <><Header title="Lost items" subtitle="Items reported missing by other students."/><View style={s.tabs}><Text style={s.tab} onPress={()=>go("Browse found")}>Found items</Text><Text style={s.tabOn}>Lost items</Text></View><Field label="" value={search} placeholder="⌕  Search lost items" onChangeText={setSearch}/><Text style={s.section}>Open reports</Text>{lost.length ? lost.map(item=><ItemCard key={item.id} item={item}/>) : <Text style={s.empty}>No lost items yet.</Text>}</>;
+  else if (screen === "Item details") body = <><Text style={s.back} onPress={()=>go("Browse found")}>‹  Back to results</Text><View style={s.photoPlaceholder}>▧</View><Text style={s.pinkTag}>FOUND ITEM</Text><Text style={s.heading}>{selected.name}</Text><Text style={s.small}>Reported {selected.date}</Text><View style={s.detailBox}><Text style={s.label}>Item information</Text><Text style={s.detailLine}>Category     {selected.category}</Text><Text style={s.detailLine}>Location      {selected.place}</Text><Text style={s.detailLine}>Description  {selected.description}</Text></View><Text style={s.section}>Think this belongs to you?</Text><Text style={s.subtitle}>Contact the finder to arrange its return.</Text><Button title="Contact the finder" onPress={()=>go("Request sent")}/></>;
+  else if (screen === "Request sent") body = <View style={s.success}><Text style={s.successMark}>✓</Text><Text style={s.heading}>Request sent</Text><Text style={s.subtitle}>The finder has been notified of your request. You can check your requests in My items.</Text><Button title="Back to home" onPress={()=>go("Dashboard")}/><Button title="Go to browse" outline onPress={()=>go("Browse found")}/></View>;
+  else body = <><Header title="Profile" subtitle="Your LostLoop account."/><View style={s.detailBox}><Text style={s.itemName}>Lara Syamand</Text><Text style={s.small}>Student account</Text></View></>;
 
-  let content;
-  if (page === "Home") content = <>
-    {header("Good day! 👋", "Let's help reunite people with their things.")}
-    <View style={s.hero}><Text style={s.eyebrow}>LOST SOMETHING? FOUND SOMETHING?</Text><Text style={s.heroTitle}>A little help goes a long way.</Text><Text style={s.heroCopy}>Report, find and return items around campus with LostLoop.</Text>{button("+ I lost something", () => setPage("Report"))}{button("Find an item", () => { setKind("Found"); setPage("Browse"); }, true)}</View>
-    <Text style={s.section}>Recently found</Text>{items.filter(x => x.status === "Found").slice(0, 3).map(card)}
-  </>;
-  else if (page === "Browse") content = <>
-    {header("Browse items", "Search for something you have lost.")}
-    <TextInput style={s.input} placeholder="Search items or locations..." value={search} onChangeText={setSearch} />
-    <View style={s.row}>{(["Found", "Lost"] as const).map(x => <Text key={x} onPress={() => setKind(x)} style={[s.pill, kind === x && s.pillOn]}>{x} items</Text>)}</View>
-    <Text style={s.label}>CATEGORY</Text><View style={s.row}>{["All", "Electronics", "Personal items", "Documents", "Stationery"].map(x => <Text key={x} onPress={() => setCategory(x)} style={[s.chip, category === x && s.pillOn]}>{x}</Text>)}</View>
-    <Text style={s.section}>{visible.length} items</Text>{visible.length ? visible.map(card) : <Text style={s.empty}>No matching items. Try another search.</Text>}
-  </>;
-  else if (page === "Reports") content = <>{header("My reports", "Your submitted lost-item reports.")}{button("+ Create a report", () => setPage("Report"))}{reports.length ? reports.map(card) : <Text style={s.empty}>No reports yet. Your submissions will appear here.</Text>}</>;
-  else if (page === "Profile") content = <>{header("Profile", "Your LostLoop demo account.")}<View style={s.profile}><Text style={s.emoji}>👤</Text><Text style={s.itemTitle}>LostLoop Student</Text><Text style={s.meta}>student@campus.edu</Text><Text style={s.meta}>Demo profile — authentication is not connected.</Text></View></>;
-  else if (page === "Report") content = <>
-    {header("Report a lost item", "Complete the details so others can help.")}{field("ITEM NAME *", "name", "e.g. Black wallet")}
-    <Text style={s.label}>CATEGORY</Text><View style={s.row}>{["Personal items", "Electronics", "Documents", "Stationery"].map(x => <Text key={x} onPress={() => update("category", x)} style={[s.chip, form.category === x && s.pillOn]}>{x}</Text>)}</View>
-    {field("LAST SEEN LOCATION *", "place", "Where did you last see it?")}{field("DATE LOST *", "date", "e.g. 12 Dec 2026")}{field("DESCRIPTION *", "description", "Colour, brand or identifying details...", true)}{field("CONTACT EMAIL *", "email", "you@example.com")}
-    {button("Submit report →", submit)}<Text style={s.note}>Do not include passwords or sensitive identification information.</Text>
-  </>;
-  else if (page === "Details") content = <>{header("Item details", "Review the listing.")}<View style={s.profile}><Text style={{ fontSize: 58 }}>{selected.emoji}</Text><Text style={s.heading}>{selected.name}</Text><Text style={s.meta}>{selected.category} · {selected.status}</Text></View><Text style={s.section}>Location</Text><Text style={s.body}>{selected.place}</Text><Text style={s.section}>Date</Text><Text style={s.body}>{selected.date}</Text><Text style={s.section}>Description</Text><Text style={s.body}>{selected.description}</Text>{button("Contact the " + (selected.status === "Found" ? "finder" : "owner") + " →", () => setPage("Contact"))}</>;
-  else if (page === "Contact") content = <>{header("Contact", "Send a message about this item.")}<Text style={s.itemTitle}>{selected.name}</Text><TextInput style={[s.input, s.multiline]} placeholder="Hi, I think this might be my item..." value={message} onChangeText={setMessage} multiline />{button("Send request →", () => { if (!message.trim()) Alert.alert("Write a message", "Please enter a message first."); else setPage("Request sent"); })}<Text style={s.note}>Demo only: no real message is sent.</Text></>;
-  else if (page === "Submitted") content = <View style={s.success}><Text style={{ fontSize: 54 }}>🎉</Text><Text style={s.heading}>Report submitted!</Text><Text style={s.body}>Your report has been added to My Reports on this device.</Text>{button("View my reports", () => setPage("Reports"))}</View>;
-  else content = <View style={s.success}><Text style={{ fontSize: 54 }}>💌</Text><Text style={s.heading}>Request ready!</Text><Text style={s.body}>Your message is recorded in this demo. Actual messaging is not connected.</Text>{button("Browse more items", () => setPage("Browse"))}</View>;
-
-  return <View style={s.app}><StatusBar style="dark" /><ScrollView contentContainerStyle={s.content}>{content}</ScrollView>{["Home", "Browse", "Reports", "Profile"].includes(page) && nav}</View>;
+  return <View style={s.app}><StatusBar style="dark"/><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">{body}</ScrollView>{!["Welcome","Report sent","Request sent"].includes(screen) && nav}</View>;
 }
 
 const s = StyleSheet.create({
-  app: { flex: 1, backgroundColor: pale, width: "100%", maxWidth: 760, alignSelf: "center" },
-  content: { padding: 20, paddingBottom: 32 },
-  header: { paddingTop: 22, paddingBottom: 18 },
-  heading: { fontSize: 25, fontWeight: "800", color: "#292344" },
-  sub: { fontSize: 12, color: "#817B98", marginTop: 5 },
-  hero: { backgroundColor: "#40327E", borderRadius: 23, padding: 22, marginBottom: 24 },
-  eyebrow: { color: "#D6D0FF", fontSize: 10, fontWeight: "800", letterSpacing: 1 },
-  heroTitle: { color: "white", fontSize: 29, fontWeight: "800", marginTop: 13 },
-  heroCopy: { color: "#E0DCFA", lineHeight: 20, marginVertical: 12 },
-  button: { backgroundColor: purple, padding: 15, borderRadius: 13, alignItems: "center", marginTop: 10 },
-  buttonText: { color: "white", fontWeight: "800" },
-  secondary: { backgroundColor: "#EEEAFE" },
-  secondaryText: { color: "#40327E" },
-  section: { color: "#292344", fontSize: 17, fontWeight: "800", marginTop: 18, marginBottom: 12 },
-  card: { backgroundColor: "white", borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10, borderWidth: 1, borderColor: "#E9E5F4" },
-  emoji: { fontSize: 30, width: 48, textAlign: "center" },
-  itemTitle: { color: "#292344", fontWeight: "800", fontSize: 14 },
-  meta: { color: "#817B98", fontSize: 11, marginTop: 4 },
-  found: { color: "#23856D", backgroundColor: "#E2F5EE", padding: 6, borderRadius: 8, fontSize: 10, overflow: "hidden" },
-  lost: { color: "#C47B37", backgroundColor: "#FFF0E3", padding: 6, borderRadius: 8, fontSize: 10, overflow: "hidden" },
-  nav: { flexDirection: "row", justifyContent: "space-around", padding: 16, backgroundColor: "white", borderTopWidth: 1, borderTopColor: "#E9E5F4" },
-  navText: { color: "#9992AD", fontSize: 12, fontWeight: "700" },
-  navCurrent: { color: purple },
-  input: { backgroundColor: "white", borderWidth: 1, borderColor: "#E9E5F4", borderRadius: 12, padding: 13, color: "#292344", marginVertical: 8 },
-  multiline: { minHeight: 100, textAlignVertical: "top" },
-  label: { color: "#817B98", fontSize: 10, fontWeight: "800", marginTop: 12, marginBottom: 5 },
-  field: { marginBottom: 8 },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginVertical: 8 },
-  pill: { padding: 11, borderRadius: 11, backgroundColor: "#E9E5F4", color: "#817B98", overflow: "hidden", fontWeight: "700" },
-  pillOn: { backgroundColor: "#40327E", color: "white" },
-  chip: { padding: 8, borderRadius: 18, backgroundColor: "white", borderWidth: 1, borderColor: "#E9E5F4", color: "#817B98", overflow: "hidden", fontSize: 10 },
-  empty: { textAlign: "center", color: "#817B98", padding: 28 },
-  profile: { backgroundColor: "white", borderRadius: 18, padding: 25, alignItems: "center", marginTop: 10 },
-  body: { color: "#514B65", fontSize: 13, lineHeight: 20 },
-  note: { color: "#817B98", fontSize: 10, textAlign: "center", marginTop: 12 },
-  success: { flex: 1, minHeight: 500, alignItems: "center", justifyContent: "center", gap: 14, padding: 20 }
+ app:{flex:1,width:"100%",maxWidth:520,alignSelf:"center",backgroundColor:"#F7F8FA"},content:{padding:20,paddingBottom:30},header:{paddingTop:18,paddingBottom:18},brand:{fontSize:9,fontWeight:"900",letterSpacing:1.4,color:pink,marginBottom:18},heading:{fontSize:22,fontWeight:"800",color:ink},subtitle:{fontSize:11,color:muted,lineHeight:17,marginTop:6},login:{paddingTop:34},field:{marginBottom:10},label:{fontSize:10,fontWeight:"700",color:"#565C68",marginBottom:6},input:{backgroundColor:"#FFF",borderWidth:1,borderColor:"#E7E9EE",borderRadius:9,paddingHorizontal:12,paddingVertical:11,fontSize:11,color:ink,minHeight:40},multiline:{height:78,textAlignVertical:"top"},forgot:{textAlign:"right",fontSize:10,color:pink,marginBottom:14},button:{backgroundColor:pink,borderRadius:9,padding:13,alignItems:"center",marginTop:12},buttonText:{fontSize:11,fontWeight:"800",color:"#FFF"},outline:{backgroundColor:"white",borderWidth:1,borderColor:pink},outlineText:{color:pink},centerSmall:{fontSize:10,color:muted,textAlign:"center",marginTop:18},hero:{backgroundColor:"#FCE5F1",borderRadius:13,padding:16,marginBottom:20},heroTitle:{fontSize:16,fontWeight:"800",color:ink},heroCopy:{fontSize:10,color:muted,marginTop:5},heroButton:{backgroundColor:pink,padding:9,borderRadius:8,marginTop:12,alignItems:"center"},heroButtonText:{color:"white",fontSize:10,fontWeight:"800"},sectionRow:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},section:{fontSize:14,fontWeight:"800",color:ink,marginTop:14,marginBottom:10},link:{fontSize:10,color:pink},itemCard:{backgroundColor:"white",borderRadius:10,padding:10,marginBottom:9,flexDirection:"row",alignItems:"center",gap:10,borderWidth:1,borderColor:"#ECEEF2"},itemIcon:{width:38,height:38,borderRadius:8,backgroundColor:"#EAF0F8",alignItems:"center",justifyContent:"center"},itemName:{fontSize:11,fontWeight:"800",color:ink},small:{fontSize:9,color:muted,marginTop:4},chevron:{fontSize:22,color:"#AAB0BA"},nav:{flexDirection:"row",justifyContent:"space-around",paddingTop:9,paddingBottom:12,backgroundColor:"white",borderTopWidth:1,borderColor:"#ECEEF2"},navItem:{alignItems:"center",gap:3},navIcon:{fontSize:17,color:"#9DA3AE"},navLabel:{fontSize:8,color:"#9DA3AE"},active:{color:pink},question:{fontSize:11,fontWeight:"800",color:ink,marginBottom:9},toggleRow:{flexDirection:"row",gap:8,marginBottom:12},toggleActive:{backgroundColor:pink,color:"white",padding:9,borderRadius:20,fontSize:9,overflow:"hidden"},toggle:{backgroundColor:"#FCE5F1",color:pink,padding:9,borderRadius:20,fontSize:9,overflow:"hidden"},chips:{flexDirection:"row",flexWrap:"wrap",gap:6,marginBottom:12},chip:{fontSize:9,color:"#6D7380",backgroundColor:"white",borderWidth:1,borderColor:"#E7E9EE",borderRadius:20,paddingHorizontal:10,paddingVertical:7,overflow:"hidden"},chipOn:{backgroundColor:pink,color:"white",borderColor:pink},error:{color:"#D94B4B",fontSize:10,backgroundColor:"#FFF0F0",padding:9,borderRadius:7,marginBottom:10},upload:{height:54,borderWidth:1,borderStyle:"dashed",borderColor:"#D9DDE5",backgroundColor:"white",borderRadius:9,alignItems:"center",justifyContent:"center"},uploadText:{fontSize:10,color:pink},success:{flex:1,minHeight:510,justifyContent:"center",alignItems:"center",padding:16},successMark:{fontSize:24,color:"#27B878",backgroundColor:"#E4F8EF",width:48,height:48,textAlign:"center",textAlignVertical:"center",borderRadius:24,overflow:"hidden",marginBottom:16},empty:{fontSize:10,color:muted,textAlign:"center",padding:25},tabs:{flexDirection:"row",gap:18,borderBottomWidth:1,borderColor:"#E8EAF0",paddingBottom:10,marginBottom:12},tabOn:{fontSize:10,color:pink,fontWeight:"800"},tab:{fontSize:10,color:muted},back:{fontSize:10,color:pink,marginBottom:14},photoPlaceholder:{height:150,backgroundColor:"#E3EBF8",borderRadius:10,alignItems:"center",justifyContent:"center",fontSize:30,color:"#8793A6",marginBottom:14},pinkTag:{fontSize:8,color:pink,fontWeight:"900",marginBottom:7},detailBox:{backgroundColor:"white",padding:14,borderRadius:10,marginTop:14,borderWidth:1,borderColor:"#ECEEF2"},detailLine:{fontSize:10,color:"#606673",marginTop:8}
 });
