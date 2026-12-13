@@ -31,7 +31,7 @@ export default function App() {
   const screenMotion = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     screenMotion.setValue(0);
-    Animated.timing(screenMotion, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(screenMotion, { toValue: 1, duration: 450, easing: Easing.inOut(Easing.ease), useNativeDriver: true }).start();
   }, [screen, screenMotion]);
 
   const go = (name: string) => { setError(false); setScreen(name); };
@@ -64,7 +64,7 @@ export default function App() {
   else if (screen === "Request sent") body = <View style={s.success}><Text style={s.successMark}>✓</Text><Text style={s.heading}>Request sent</Text><Text style={s.subtitle}>The finder has been notified of your request. You can check your requests in My items.</Text><Button title="Back to home" onPress={()=>go("Dashboard")}/><Button title="Go to browse" outline onPress={()=>go("Browse found")}/></View>;
   else body = <><Header title="Profile" subtitle="Your LostLoop account."/><View style={s.detailBox}><Text style={s.itemName}>Lara Syamand</Text><Text style={s.small}>Student account</Text></View></>;
 
-  return <View style={s.page}><View style={s.app}><StatusBar style="dark"/><Animated.View style={[s.motionLayer, { opacity: screenMotion, transform: [{ translateY: screenMotion.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: screenMotion.interpolate({ inputRange: [0, 1], outputRange: [0.99, 1] }) }] }]}><ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="always">{body}</ScrollView></Animated.View>{!["Welcome","Report sent","Request sent"].includes(screen) && nav}</View></View>;
+  return <View style={s.page}><View style={s.app}><StatusBar style="dark"/><Animated.View style={[s.motionLayer, { opacity: screenMotion }]}><ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="always">{body}</ScrollView></Animated.View>{!["Welcome","Report sent","Request sent"].includes(screen) && nav}</View></View>;
 }
 
 const s = StyleSheet.create({
